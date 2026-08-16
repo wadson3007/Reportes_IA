@@ -76,7 +76,7 @@ def tarea_diaria():
         password=os.getenv("EMAIL_PASSWORD")
         )
 
-schedule.every(1).minutes.do(tarea_diaria)
+schedule.every().monday.at("18:00").do(tarea_diaria)
 
 while True:
     schedule.run_pending()
