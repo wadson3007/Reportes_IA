@@ -4,8 +4,13 @@ import os
 from faker import Faker
 import random
 import pandas as pd
+import smtplib
+from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
 
 fake = Faker("es_CO")  # Configuración de Faker para generar datos en español colombiano
+
+EMAIL_RECEIVER = input("Escriba el correo del destinatario: ")
 
 PRODUCTOS = {"Lechona" : 15000, "Arepa" : 3000, "Empanada" : 800, "Tamales" : 10000, "Chorizo" : 12000, "Morcilla" : 10000, "Bandeja paisa" : 30000}
 
@@ -38,11 +43,32 @@ load_dotenv()
 
 client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
-prompt = f"Eres un analista de negocios experto. Analiza los siguientes datos de ventas y genera un informe detallado (con maximo 300 palabras) con los siguientes puntos: 1. Resumen de ventas totales. 2. Plato más vendido. 3. Plato menos vendido. 4. Recomendaciones para mejorar las ventas. datos: Facturacion : {facturacion.to_string()} Ventas diarias : {venta_diaria.to_string()} Ventas con mas ingresos: {mas_ingresos.to_string()}"
+prompt = f"Eres un analista de negocios experto. Analiza los siguientes datos de ventas y genera un informe detallado (con maximo 300 palabras) con los siguientes puntos: 1. Resumen de ventas totales. 2. Plato más vendido. 3. Plato menos vendido. 4. Recomendaciones para mejorar las ventas. datos: Facturacion : {facturacion.to_string()} Ventas diarias : {venta_diaria.to_string()} Ventas con mas ingresos: {mas_ingresos.to_string()}. Ten en cuenta es aporte de cada plato ya que no se puede comparar la venta de un plato que cuesta 3000 con uno que cuesta 30000. Ademas, ten en cuenta que el informe debe ser claro y conciso, evitando tecnicismos innecesarios."
 
 respuesta = client.models.generate_content(
     model="gemini-3.6-flash",
     contents=prompt
 )
 
-print(respuesta.text)
+def enviar_correo(asunto, cuerpo, remitente, destinatario, password):
+    msg = MIMEMultipart()
+    msg['From'] = remitente
+    msg['To'] = destinatario
+    msg['Subject'] = asunto
+
+    msg.attach(MIMEText(cuerpo, 'plain'))
+
+    with smtplib.SMTP_SSL("smtp.gmail.com", 465) as servidor:
+
+        servidor.login(remitente, password)
+        servidor.sendmail(remitente, destinatario, msg.as_string())
+
+        print("Correo enviado exitosamente.")
+
+enviar_correo(
+    asunto="Informe de Ventas",
+    cuerpo=respuesta.text,
+    remitente=os.getenv("EMAIL_SENDER"),
+    destinatario=EMAIL_RECEIVER,
+    password=os.getenv("EMAIL_PASSWORD")
+)
